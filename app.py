@@ -21,11 +21,11 @@ embeddings=HuggingFaceEmbeddings(model_name="all-MiniLM-L6-v2")
 
 
 ## set up Streamlit 
-st.title("Conversational RAG With PDF uplaods and chat history")
-st.write("Upload Pdf's and chat with their content")
+st.title("Conversational RAG Chatbot")
+st.write("Upload PDFs and chat with their content")
 
 ## Input the Groq API Key
-api_key=st.text_input("Enter your Groq API key:",type="password")
+api_key=st.sidebar.text_input("Enter your Groq API key:",type="password")
 
 ## Check if groq api key is provided
 if api_key:
@@ -33,13 +33,13 @@ if api_key:
 
     ## chat interface
 
-    session_id=st.text_input("Session ID",value="default_session")
+    session_id=st.sidebar.text_input("Session ID",value="default_session")
     ## statefully manage chat history
 
     if 'store' not in st.session_state:
         st.session_state.store={}
 
-    uploaded_files=st.file_uploader("Choose A PDf file",type="pdf",accept_multiple_files=True)
+    uploaded_files=st.sidebar.file_uploader("Choose A PDf file",type="pdf",accept_multiple_files=True)
     ## Process uploaded  PDF's
     if uploaded_files:
         documents=[]
@@ -111,18 +111,29 @@ if api_key:
             output_messages_key="answer"
         )
 
-        user_input = st.text_input("Your question:")
-        if user_input:
-            session_history=get_session_history(session_id)
-            response = conversational_rag_chain.invoke(
-                {"input": user_input},
-                config={
-                    "configurable": {"session_id":session_id}
-                },  # constructs a key "abc123" in `store`.
-            )
-            st.write(st.session_state.store)
-            st.write("Assistant:", response['answer'])
-            st.write("Chat History:", session_history.messages)
+        # Display Chat History
+        history = get_session_history(session_id)
+        for msg in history.messages:
+            role = "user" if msg.type == "human" else "assistant"
+            with st.chat_message(role):
+                st.write(msg.content)
+
+        # Chat Input
+        if user_input := st.chat_input("Your question:"):
+            # Display user message
+            with st.chat_message("user"):
+                st.write(user_input)
+            
+            # Generate and display assistant response
+            with st.chat_message("assistant"):
+                with st.spinner("Thinking..."):
+                    response = conversational_rag_chain.invoke(
+                        {"input": user_input},
+                        config={
+                            "configurable": {"session_id":session_id}
+                        },
+                    )
+                    st.write(response['answer'])
 else:
     st.warning("Please enter the GRoq API Key")
 
